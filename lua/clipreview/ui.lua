@@ -1,7 +1,9 @@
--- Input prompts: single-line via vim.ui.input and a multi-line float editor.
+-- Multi-line float editor for comment text.
 local M = {}
 
-local MAX_EDIT_HEIGHT = 12
+local MIN_EDIT_HEIGHT = 8
+local MAX_EDIT_HEIGHT = 16
+local MIN_EDIT_WIDTH = 60
 
 ---Exact text of a scratch buffer; nil only when the buffer is unreadable.
 ---@param buf integer
@@ -15,6 +17,19 @@ local function buffer_text(buf)
     return nil
   end
   return table.concat(lines, "\n")
+end
+
+---Keep diagnostics (LSP, linters) quiet inside the scratch comment buffer.
+---@param buf integer
+local function disable_diagnostics(buf)
+  if not vim.diagnostic then
+    return
+  end
+  if type(vim.diagnostic.enable) == "function" then
+    pcall(vim.diagnostic.enable, false, { bufnr = buf })
+  elseif type(vim.diagnostic.disable) == "function" then
+    pcall(vim.diagnostic.disable, buf)
+  end
 end
 
 ---Delete a float buffer and its window without raising on the second close.
@@ -37,16 +52,17 @@ local function editor_size(lines)
     text_width = math.max(text_width, vim.fn.strdisplaywidth(line))
   end
   local max_width = math.max(vim.o.columns - 6, 20)
-  local width = math.max(math.min(text_width + 4, max_width), 20)
+  local width = math.max(math.min(math.max(text_width + 4, MIN_EDIT_WIDTH), max_width), 20)
   local max_height = math.max(math.min(MAX_EDIT_HEIGHT, vim.o.lines - 6), 1)
-  local height = math.max(math.min(math.max(#lines, 1), max_height), 1)
+  local height = math.max(math.min(math.max(#lines, MIN_EDIT_HEIGHT), max_height), 1)
   return width, height
 end
 
 ---@param initial string
 ---@param cb fun(text: string|nil)
 ---@param created { win: integer|nil, buf: integer|nil }
-local function open_editor(initial, cb, created)
+---@param start_insert boolean
+local function open_editor(initial, cb, created, start_insert)
   local lines = vim.split(initial, "\n", { plain = true })
   if #lines == 0 then
     lines = { "" }
@@ -57,6 +73,7 @@ local function open_editor(initial, cb, created)
   vim.bo[buf].bufhidden = "wipe"
   vim.bo[buf].swapfile = false
   vim.bo[buf].filetype = "markdown"
+  disable_diagnostics(buf)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
 
   local width, height = editor_size(lines)
@@ -79,6 +96,11 @@ local function open_editor(initial, cb, created)
   vim.wo[win].wrap = true
   vim.wo[win].cursorline = true
   vim.api.nvim_win_set_cursor(win, { #lines, #lines[#lines] })
+  if start_insert then
+    vim.cmd("startinsert!")
+  else
+    vim.cmd("stopinsert")
+  end
 
   local state = { closed = false, au = nil }
 
@@ -94,6 +116,8 @@ local function open_editor(initial, cb, created)
     if au then
       pcall(vim.api.nvim_del_autocmd, au)
     end
+    -- Leave insert mode before returning to the source window.
+    pcall(vim.cmd, "stopinsert")
     destroy(win, buf)
     vim.schedule(function()
       cb(text)
@@ -122,23 +146,16 @@ local function open_editor(initial, cb, created)
   end, "clipreview: cancel comment")
 end
 
----Single-line comment prompt (honours dressing.nvim / other vim.ui.input overrides).
----@param cb fun(text: string|nil)
-function M.input(cb)
-  vim.ui.input({ prompt = "Comment: " }, function(text)
-    if text == nil or vim.trim(text) == "" then
-      cb(nil)
-      return
-    end
-    cb(text)
-  end)
-end
-
 ---Multi-line comment editor in a centered float scratch buffer.
+---The editor opens in insert mode at the end of the current text unless
+---`opts.insert = false`, in which case it opens in normal mode.
 ---`<C-s>` saves and calls `cb(text)`, `<q>`/`<Esc>` cancel and call `cb(nil)`.
 ---@param initial string
 ---@param cb fun(text: string|nil)
-function M.edit_multiline(initial, cb)
+---@param opts { insert: boolean|nil }|nil
+function M.edit_multiline(initial, cb, opts)
+  opts = opts or {}
+  local start_insert = opts.insert ~= false
   local settled = false
 
   ---Callback exactly once, whichever path closes the editor.
@@ -152,21 +169,13 @@ function M.edit_multiline(initial, cb)
   end
 
   local created = { win = nil, buf = nil }
-  local ok, err = pcall(open_editor, initial or "", settle, created)
+  local ok, err = pcall(open_editor, initial or "", settle, created, start_insert)
   if ok then
     return
   end
   destroy(created.win, created.buf)
   vim.notify("clipreview: cannot open the comment editor: " .. tostring(err), vim.log.levels.ERROR)
   settle(nil)
-end
-
----Comment list float; implemented in `clipreview.float`.
----@param items { label: string, id: integer, file: string, line: integer }[]
----@param handlers { hover: fun(id: integer)|nil, jump: fun(id: integer)|nil, edit: fun(id: integer)|nil,
----                  delete: fun(id: integer)|nil, items: (fun(): table[])|nil }
-function M.list_float(items, handlers)
-  return require("clipreview.float").open(items, handlers)
 end
 
 return M

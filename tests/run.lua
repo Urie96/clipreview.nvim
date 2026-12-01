@@ -17,6 +17,7 @@ vim.opt.runtimepath:append(ROOT)
 require("clipreview")
 
 local support = dofile(ROOT .. "/tests/support.lua")
+support.original_edit_multiline = require("clipreview.ui").edit_multiline
 
 local cases = {}
 local function case(name, fn)
@@ -25,9 +26,9 @@ end
 dofile(ROOT .. "/tests/cases.lua")(support, case)
 dofile(ROOT .. "/tests/cases_extra.lua")(support, case)
 
--- Cases always supply the comment text; a prompting comment() must fail rather
--- than block a headless run.
-vim.ui.input = function(_, on_confirm)
+-- Cases always supply the comment text; a prompting comment() must fail
+-- rather than block a headless run in the float editor.
+require("clipreview.ui").edit_multiline = function(_, on_confirm)
   if on_confirm then
     on_confirm(nil)
   end

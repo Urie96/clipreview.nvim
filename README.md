@@ -2,7 +2,9 @@
 
 Code review comments from Neovim to your clipboard: extmark-anchored
 annotations on any named buffer, exported as one agent-ready markdown payload.
-Zero dependencies, no network, no daemon, no agent spawning.
+Zero required dependencies, no network, no daemon, no agent spawning. The
+comment list uses `snacks.picker` when it is installed and falls back to
+`vim.ui.select` otherwise.
 
 Comment any line or range in a named file buffer, edit the code above it and
 the anchor follows your edits, then copy one markdown payload and paste it into
@@ -10,37 +12,42 @@ your agent chat.
 
 Each comment also renders a callout above its block (`╭─ 💬 <text>`), attached to
 the same extmark as the sign, so it moves with the code and updates as you edit
-the comment. The callout is display-only: the payload never contains it.
+the comment. Multi-line comments continue with a `│` border. The callout is
+display-only: the payload never contains it.
 
 ## Demo
 
 Three comments in two files, `<leader>ay` (`:ClipReview copy`) puts this on the
 clipboard:
 
-```
+````
 Code review comments from my editor (repo: myapp, branch: feat/review):
 
 1. app/Services/BookingService.php:42-58
-   > public function store(array $data): Booking
-   > {
-   >     $this->db->transaction(function () use ($data) {
-   Comment: bọc lock ngoài transaction, hiện race ở 2 request đồng thời
+```php
+public function store(array $data): Booking
+{
+    $this->db->transaction(function () use ($data) {
+```
+Comment: bọc lock ngoài transaction, hiện race ở 2 request đồng thời
 
 2. app/Models/Booking.php:12
-   > protected $fillable = ['user_id', 'slot_id'];
-   Comment: thiếu slot_id trong migration unique index
+```php
+protected $fillable = ['user_id', 'slot_id'];
+```
+Comment: thiếu slot_id trong migration unique index
 
 Please address each comment. Reply with what you changed per item.
-```
+````
 
 ## Keys and commands
 
 | Keymap (default) | Command | Action |
 |---|---|---|
-| `<leader>ac` (n, x) | `:ClipReview comment` | One-line input attached to the current line or selection (`range`-aware: `:'<,'>ClipReview comment`) |
-| `<leader>al` | `:ClipReview list` | Float panel: `j`/`k` hover + jump, `<CR>` edit, `d` delete, `q`/`<Esc>` close |
+| `<leader>ac` (n, x) | `:ClipReview comment` | Multi-line float editor (markdown filetype) attached to the current line or selection (`range`-aware: `:'<,'>ClipReview comment`) |
+| `<leader>al` | `:ClipReview list` | `snacks.picker`: `<CR>` or click jumps to the comment and opens the float editor, `d` deletes, `<Esc>` closes |
 | `<leader>ay` | `:ClipReview copy` | Build the payload and put it on the clipboard, with an honest result |
-| `<leader>aY` | `:ClipReview preview` | Show the payload in a markdown scratch buffer, copy nothing |
+| `<leader>aY` | `:ClipReview preview` | Open the payload in a new listed markdown buffer in the current window, copy nothing |
 | `<leader>ai` | `:ClipReview ref` | Copy just `path:12-20` (no header, no code) for mid-sentence use |
 | `<leader>as` (n, x) | `:ClipReview selection` | Copy `path:12-20` plus the exact selected lines as a fenced code block, ready to paste into an agent chat |
 | — | `:ClipReview clear` | Delete every comment in the current scope |
@@ -106,8 +113,7 @@ require("clipreview").setup({
   clear_after_copy = false,    -- true = delete the comments after a successful copy
   scope = "repo",              -- "repo" (git root of the current buffer) | "all"
   snippet = {
-    max_lines = 10,            -- code context quoted into the payload
-    quote = "> ",
+    max_lines = 10,            -- code context fenced into the payload
   },
   header = {
     enabled = true,
@@ -118,7 +124,7 @@ require("clipreview").setup({
   signs = { text = "▌", hl = "DiagnosticInfo", line_hl = "Visual" },
   preview = { enabled = true, hl = "Comment" },  -- callout above each comment
   persist = false,             -- true -> JSON under stdpath("state")/clipreview/
-  list_ui = "float",           -- "float" | "ui.select"
+  list_ui = "snacks",           -- "snacks" | "ui.select" (snacks falls back if unavailable)
 })
 ```
 

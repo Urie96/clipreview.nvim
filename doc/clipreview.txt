@@ -22,8 +22,9 @@ its line range automatically.  A comment created on a visual selection keeps
 its exact columns when the selection ends in the middle of a line.
 
 Each comment also draws a callout above its block--`╭─ 💬 text`--on the same
-extmark as the sign, so it follows the code and shows the current text.  The
-callout is display only: the payload never contains it.
+extmark as the sign, so it follows the code and shows the current text.  Multi-
+line comments continue with a `│` border.  The callout is display only: the
+payload never contains it.
 
 Comments are kept per scope: the git work tree of the buffer's file, or the
 current working directory outside git.  `:ClipReview clear` and
@@ -37,8 +38,9 @@ Scratch buffers (`buftype` not empty) and unnamed buffers are refused with
 2. COMMANDS                                             *clipreview-commands*
 
 :ClipReview comment                                          *:ClipReview*
-        Prompt for one line of comment text and anchor it to the current
-        line, or to the given range when the command is used with one:
+        Open a centered float editor (buffer filetype `markdown`) and anchor
+        the multi-line comment to the current line, or to the given range
+        when the command is used with one:
         >
                 :'<,'>ClipReview comment
                 :3,5ClipReview comment
@@ -47,11 +49,12 @@ Scratch buffers (`buftype` not empty) and unnamed buffers are refused with
         columns; any other range covers whole lines.
 
 :ClipReview list
-        Open the comment list in a float.  Keys inside the float:
-          j / k       next / previous comment (jumps to it)
-          <CR>        edit the comment text
-          d           delete the comment
-          q / <Esc>   close the list
+        Open the comment list with `snacks.picker` when available (or with
+        `vim.ui.select` when `list_ui = "ui.select"` or snacks is missing).
+        Keys inside the picker:
+          <CR> / click  jump to the comment, then open the float editor
+          d             delete the comment under the cursor
+          <Esc> / q     close the picker
 
 :ClipReview copy
         Build the markdown payload for the current scope and write it to
@@ -60,8 +63,8 @@ Scratch buffers (`buftype` not empty) and unnamed buffers are refused with
         the failure is reported.
 
 :ClipReview preview
-        Open the payload in a `clipreview-export.md` scratch buffer without
-        touching the register.
+        Open the payload in a new listed `clipreview-export.md` buffer in the
+        current window.  Nothing is written to the register.
 
 :ClipReview ref
         Copy just `path:start-end ` for the current line or the last visual
@@ -105,11 +108,12 @@ them.
 
 Set a mapping to `false` in `keymaps` to skip it.
 
-The comment text is read with `vim.ui.input`, so prompts from dressing.nvim
-and friends are respected.  For multi-line comments `ui.edit_multiline`
-opens a centered scratch float in normal mode (`i` to type): `<C-s>` saves
-from either mode, `<q>` or `<Esc>` cancels.  `<Esc>` in insert mode only
-leaves insert mode, as usual; press it again to cancel.
+The comment text is edited in a centered float scratch buffer with the
+`markdown` filetype, so multi-line comments are supported.  A new comment
+opens in insert mode at the end of the text; editing from the picker opens
+in normal mode.  `<C-s>` saves from either mode, `<q>` or `<Esc>` cancels.
+`<Esc>` in insert mode only leaves insert mode, as usual; press it again to
+cancel.  Diagnostics are disabled inside the editor buffer.
 
 ==============================================================================
 4. CONFIGURATION                                       *clipreview-config*
@@ -125,8 +129,7 @@ leaves insert mode, as usual; press it again to cancel.
     clear_after_copy = false,    -- clear comments after a successful copy
     scope = "repo",              -- "repo" (git root of the buffer) | "all"
     snippet = {
-      max_lines = 10,            -- source lines quoted per comment
-      quote = "> ",
+      max_lines = 10,            -- source lines fenced per comment
     },
     header = {
       enabled = true,
@@ -137,7 +140,7 @@ leaves insert mode, as usual; press it again to cancel.
     signs = { text = "▌", hl = "DiagnosticInfo", line_hl = "Visual" },
     preview = { enabled = true, hl = "Comment" },  -- callout above the block
     persist = false,             -- JSON in stdpath("state")/clipreview/
-    list_ui = "float",           -- "float" | "ui.select"
+    list_ui = "snacks",           -- "snacks" | "ui.select"
   })
 <
 `signs.text` is drawn in the sign column; `signs.line_hl` tints the commented

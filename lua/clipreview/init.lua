@@ -98,10 +98,10 @@ function M.comment(opts)
     return commit(opts.text)
   end
   local created
-  require("clipreview.ui").input(function(text)
+  require("clipreview.ui").edit_multiline("", function(text)
     created = commit(text)
   end)
-  -- nil when the input implementation is asynchronous (dressing.nvim, noice, …).
+  -- nil when the editor is asynchronous (the float closes later).
   return created
 end
 

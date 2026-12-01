@@ -76,6 +76,19 @@ local function build_header(scope_name, views)
   return text .. ":"
 end
 
+---@param view table
+---@return string language for the item's fenced code block
+local function lang_of(view)
+  if view.bufnr and view.bufnr > 0 and vim.api.nvim_buf_is_valid(view.bufnr) then
+    local ft = vim.bo[view.bufnr].filetype
+    if type(ft) == "string" and ft ~= "" then
+      return ft
+    end
+  end
+  local ok, ft = pcall(vim.filetype.match, { filename = view.file })
+  return (ok and type(ft) == "string") and ft or ""
+end
+
 ---@param scope_name string|nil
 ---@return string payload, integer n
 function M.build(scope_name)
@@ -96,6 +109,7 @@ function M.build(scope_name)
       end_line = view.end_line,
       cols = view.cols,
       lines = snip.lines,
+      lang = lang_of(view),
       more = snip.more,
       shifted = snip.shifted,
       text = view.text,
@@ -104,8 +118,6 @@ function M.build(scope_name)
   local text = prompt.format(items, {
     header = build_header(sc, views),
     footer = cfg().footer,
-    quote = cfg().snippet.quote,
-    max_lines = cfg().snippet.max_lines,
   })
   return text, #items
 end

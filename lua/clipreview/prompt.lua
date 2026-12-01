@@ -21,19 +21,26 @@ function M.location(item)
   return string.format("%s:%d-%d", item.path, item.start_line, item.end_line)
 end
 
+---Fence long enough to survive any literal backtick run in `lines`.
+---@param lines string[]|nil
+---@return string
+local function fence_for(lines)
+  local longest = 0
+  for _, line in ipairs(lines or {}) do
+    for run in line:gmatch("`+") do
+      longest = math.max(longest, #run)
+    end
+  end
+  return string.rep("`", math.max(3, longest + 1))
+end
+
 --- Fenced block: location, then ```<lang>, exact lines, closing fence. No trailing newline.
 --- The fence outgrows any literal backtick run in the lines, so selecting markdown
 --- that contains ``` still pastes as one valid block.
 ---@param item { path: string, start_line: integer, end_line: integer, cols: integer[]|nil, lines: string[], lang: string|nil }
 ---@return string
 function M.format_selection(item)
-  local longest = 0
-  for _, line in ipairs(item.lines or {}) do
-    for run in line:gmatch("`+") do
-      longest = math.max(longest, #run)
-    end
-  end
-  local fence = string.rep("`", math.max(3, longest + 1))
+  local fence = fence_for(item.lines)
   local out = { M.location(item), fence .. (item.lang or "") }
   for _, line in ipairs(item.lines or {}) do
     out[#out + 1] = line
@@ -64,30 +71,33 @@ local function append_indented(lines, prefix, text)
 end
 
 --- Agent-ready payload. Items must already be sorted by the caller.
+--- Each code excerpt is a top-level fenced block after its numbered location.
 ---@param items { path: string, start_line: integer, end_line: integer, cols: integer[]|nil,
----               lines: string[], more: integer, text: string, shifted: boolean }[]
----@param opts { header: string|nil, footer: string|nil, quote: string|nil }|nil
+---               lines: string[], lang: string|nil, more: integer, text: string, shifted: boolean }[]
+---@param opts { header: string|nil, footer: string|nil }|nil
 ---@return string
 function M.format(items, opts)
   if type(items) ~= "table" or #items == 0 then
     return ""
   end
   opts = opts or {}
-  local quote = opts.quote or "> "
 
   local blocks = {}
   for i, item in ipairs(items) do
     local lines = { string.format("%d. %s", i, M.location(item)) }
+    local fence = fence_for(item.lines)
+    lines[#lines + 1] = fence .. (item.lang or "")
     for _, src in ipairs(item.lines or {}) do
-      lines[#lines + 1] = "   " .. quote .. src
+      lines[#lines + 1] = src
     end
+    lines[#lines + 1] = fence
     if (item.more or 0) > 0 then
-      lines[#lines + 1] = string.format("   %s… (+%d more lines)", quote, item.more)
+      lines[#lines + 1] = string.format("… (+%d more lines)", item.more)
     end
     if item.shifted then
-      lines[#lines + 1] = "   " .. quote .. "(lines may have shifted on disk)"
+      lines[#lines + 1] = "(lines may have shifted on disk)"
     end
-    append_indented(lines, "   Comment: ", item.text or "")
+    append_indented(lines, "Comment: ", item.text or "")
     blocks[#blocks + 1] = table.concat(lines, "\n")
   end
 

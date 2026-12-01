@@ -77,7 +77,7 @@ local function unique_name()
   return string.format("%s-%d%s", stem, i, ext)
 end
 
---- Markdown scratch buffer holding the payload. Shown in the current window when possible.
+--- Markdown scratch buffer holding the payload, shown in the current window.
 ---@param text string
 ---@return integer bufnr
 function M.preview(text)
@@ -98,12 +98,14 @@ function M.preview(text)
   end
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
 
-  vim.bo[buf].bufhidden = "wipe"
+  vim.bo[buf].buflisted = true
+  vim.bo[buf].buftype = "nofile"
+  vim.bo[buf].bufhidden = "hide"
+  vim.bo[buf].swapfile = false
   vim.bo[buf].filetype = "markdown"
 
-  pcall(function()
-    vim.api.nvim_win_set_buf(0, buf)
-  end)
+  -- A new buffer shown in the current window; the source buffer stays listed.
+  pcall(vim.api.nvim_win_set_buf, 0, buf)
   return buf
 end
 

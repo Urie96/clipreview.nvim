@@ -15,7 +15,6 @@ M.defaults = {
   scope = "repo", -- "repo" | "all"
   snippet = {
     max_lines = 10,
-    quote = "> ",
   },
   header = {
     enabled = true,
@@ -33,7 +32,7 @@ M.defaults = {
     hl = "Comment",
   },
   persist = false,
-  list_ui = "float", -- "float" | "ui.select"
+  list_ui = "snacks", -- "snacks" (falls back to vim.ui.select) | "ui.select"
 }
 
 --- Merged configuration table. Replaced in place by setup().

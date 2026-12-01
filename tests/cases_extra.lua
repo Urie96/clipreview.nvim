@@ -19,8 +19,9 @@ return function(S, case)
     local keys = function(k)
       vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(k, true, false, true), "x", false)
     end
-    local prev_input = vim.ui.input
-    vim.ui.input = function(_, cb)
+    local ui = require("clipreview.ui")
+    local prev_editor = ui.edit_multiline
+    ui.edit_multiline = function(_, cb)
       cb("selection note")
     end
     local okbody, err = pcall(function()
@@ -47,7 +48,7 @@ return function(S, case)
       eq(line_view.end_line, 3, "linewise end_line")
       contains(cr.build(), "sel.lua:2-3", "linewise location")
     end)
-    vim.ui.input = prev_input
+    ui.edit_multiline = prev_editor
     if not okbody then
       error(err, 0)
     end
@@ -142,7 +143,8 @@ return function(S, case)
       local multi = add(cr, buf, { start_line = 3, end_line = 3, text = "line one\nline two" })
       local md = details(multi)
       eq(#md.virt_lines, 2, "one virtual line per comment line")
-      contains(callout(md), "   line two", "continuation line")
+      contains(callout(md), "│     line two", "aligned continuation line")
+      absent(callout(md), "╰─", "no bottom corner")
 
       -- Re-anchored (restored) records get the callout as well.
       local restored = assert(comments.restore({
@@ -224,6 +226,41 @@ return function(S, case)
       absent(joined(calls2), "copied", "no success notification")
       contains(joined(calls2), "sel_block.lua:2-3", "warning includes the text")
     end)
+    if not okbody then
+      error(err, 0)
+    end
+  end)
+
+  case("15 comment() prompts in a markdown float and saves multi-line text", function(cr)
+    local dir = repo("review")
+    enter(dir)
+    write_file(dir .. "/float.lua", { "one", "two", "three" })
+    open(dir .. "/float.lua")
+    vim.api.nvim_win_set_cursor(0, { 2, 0 })
+
+    local ui = require("clipreview.ui")
+    local guard = ui.edit_multiline
+    ui.edit_multiline = S.original_edit_multiline
+    local okbody, err = pcall(function()
+      local main_win = vim.api.nvim_get_current_win()
+      eq(cr.comment({}), nil, "comment() returns nil while the editor is open")
+      local win = vim.api.nvim_get_current_win()
+      ok(win ~= main_win, "comment() opened a float window")
+      local fbuf = vim.api.nvim_win_get_buf(win)
+      eq(vim.bo[fbuf].filetype, "markdown", "comment editor filetype")
+
+      vim.api.nvim_buf_set_lines(fbuf, 0, -1, false, { "multi", "line" })
+      vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<C-s>", true, false, true), "x", false)
+      vim.wait(500, function()
+        return #cr.list() == 1
+      end)
+      local saved = cr.list()[1]
+      ok(saved ~= nil, "comment saved from the float")
+      eq(saved.text, "multi\nline", "multi-line comment text")
+      eq(saved.start_line, 2, "comment anchored to the cursor line")
+      eq(vim.api.nvim_win_is_valid(win), false, "float closed after saving")
+    end)
+    ui.edit_multiline = guard
     if not okbody then
       error(err, 0)
     end

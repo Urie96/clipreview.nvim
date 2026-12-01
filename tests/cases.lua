@@ -51,9 +51,8 @@ return function(S, case)
     eq(snip.shifted, false, "snippet.shifted for a live comment")
 
     local payload = cr.build()
-    contains(payload, "\n1. src/cols.lua:2:15-21\n", "location with cols")
-    contains(payload, "   > compute\n", "snippet line in payload")
-    contains(payload, "   Comment: partial\n", "comment line in payload")
+    contains(payload, "\n1. src/cols.lua:2:15-21\n```lua\ncompute\n```\n", "fenced snippet in payload")
+    contains(payload, "Comment: partial\n", "comment line in payload")
   end)
 
   case("3 payload shape: two files sorted, header/footer, clipping, no trailing newline", function(cr)
@@ -74,14 +73,18 @@ return function(S, case)
       "Code review comments from my editor (repo: demo, branch: review):",
       "",
       "1. src/a.lua:2-4",
-      "   > alpha two",
-      "   > alpha three",
-      "   > … (+1 more lines)",
-      "   Comment: issue in a",
+      "```lua",
+      "alpha two",
+      "alpha three",
+      "```",
+      "… (+1 more lines)",
+      "Comment: issue in a",
       "",
       "2. src/b.lua:2",
-      "   > beta two",
-      "   Comment: issue in b",
+      "```lua",
+      "beta two",
+      "```",
+      "Comment: issue in b",
       "",
       "Please address each comment. Reply with what you changed per item.",
     }, "\n")
@@ -208,7 +211,7 @@ return function(S, case)
 
     local before = cr.build()
     contains(before, "1. shift.lua:2-3", "fallback location")
-    contains(before, "   > l2\n   > l3\n", "fallback snippet read from disk")
+    contains(before, "```lua\nl2\nl3\n```\n", "fallback snippet read from disk")
     absent(before, "lines may have shifted on disk", "shift note before the disk change")
 
     local comments = require("clipreview.comments")
@@ -218,7 +221,7 @@ return function(S, case)
 
     local after = cr.build()
     contains(after, "1. shift.lua:2-3", "location after rewrite")
-    contains(after, "   > (lines may have shifted on disk)", "shift note after rewrite")
+    contains(after, "(lines may have shifted on disk)", "shift note after rewrite")
     eq(comments.snippet(comments.view(id)).shifted, true, "shifted after rewrite")
   end)
 
