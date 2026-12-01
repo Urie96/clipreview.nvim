@@ -133,11 +133,14 @@ require("clipreview").setup({
 `copy()` writes the payload with `setreg` and then reads the register back; it
 notifies `copied N comment(s)` only when the readback matches the payload
 exactly. If the write is rejected or unverifiable it opens the payload in the
-preview buffer and reports the failure instead of pretending. With a system
-register and no usable provider it says so and never claims a successful copy —
-the exact bug this plugin exists to avoid (`agent-review.nvim` notified "copied"
-unconditionally). Outside git the header drops the `(repo: …, branch: …)`
-context; with `register = "+"`/`"*"` a missing provider means no write, ever.
+preview buffer and reports the failure instead of pretending. OSC 52 providers
+are the exception: they are fire-and-forget, so clipreview sends the write and
+treats it as successful without waiting for a terminal paste response. With a
+system register and no usable provider it says so and never claims a successful
+copy — the exact bug this plugin exists to avoid (`agent-review.nvim` notified
+"copied" unconditionally). Outside git the header drops the
+`(repo: …, branch: …)` context; with `register = "+"`/`"*"` a missing provider
+means no write, ever.
 
 Check the machine with:
 
@@ -151,8 +154,10 @@ the persistence location when enabled, and the current comment count.
 
 Over SSH there is usually no clipboard provider. Neovim ships an OSC 52
 implementation (`vim.ui.clipboard.osc52`) with both a `copy` and a `paste`
-side: `paste` queries the terminal (OSC 52 `?`) and waits for its answer, so
-clipreview's readback goes through the terminal too:
+side. clipreview treats OSC 52 as write-only: it sends the copy sequence and
+does not wait for the terminal to answer a paste query, which some terminals
+never do. A `vim.g.clipboard = "osc52"` (or a provider named `OSC 52`) works
+without blocking or falsely reporting a verification failure:
 
 ```lua
 -- Only if your terminal speaks OSC 52; clipreview does not enable this for you.
@@ -170,9 +175,9 @@ vim.g.clipboard = {
 }
 ```
 
-Terminals that do not answer OSC 52 queries make that readback time out, and
-clipreview then reports the write as failed and opens the preview instead of
-claiming a copy.
+Terminals that do not answer OSC 52 queries would make a readback time out;
+clipreview avoids that path and reports the write as sent instead of opening
+the preview buffer.
 
 `register` chooses the destination. `+` and `*` need a provider; the internal
 registers (`0`–`9`, `a`–`z`, `-`) are written by nvim itself and verified by the

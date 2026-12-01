@@ -157,7 +157,8 @@ Availability is asked from Neovim: `has("clipboard")` sources the clipboard
 provider on first use and reports 0 when none was found, and an explicit
 `vim.g.clipboard` table counts as configured.  A write is reported as
 successful only after the register was read back and matched the payload.
-Run >
+OSC 52 is treated as write-only: the copy sequence is sent without waiting
+for a terminal paste response.  Run >
         :checkhealth clipreview
 < to see the configured register, the provider flag, the available provider
 and the persistence path.
@@ -171,16 +172,9 @@ hand, and reports the failure.  Over SSH the two workable options are:
   - `register = "0"`: needs no provider at all; `:ClipReview copy` writes and
     verifies register 0 and `:ClipReview ref` lands there too, so the text can
     be pasted from the preview buffer or copied by the terminal.
-  - `require("vim.ui.clipboard.osc52")`: build a provider from its `copy(reg)`
-    and `paste(reg)` factories, e.g. >
-        local osc52 = require("vim.ui.clipboard.osc52")
-        vim.g.clipboard = {
-          name = "osc52",
-          copy = { ["+"] = osc52.copy("+"), ["*"] = osc52.copy("*") },
-          paste = { ["+"] = osc52.paste("+"), ["*"] = osc52.paste("*") },
-        }
-<   (`vim.ui.clipboard` itself is nil; only the module exists.)  clipreview
-    never enables a provider by itself.
+  - `require("vim.ui.clipboard.osc52")` or `vim.g.clipboard = "osc52"`: the
+    write is sent without a readback, because many terminals do not answer
+    OSC 52 paste queries.  clipreview does not enable a provider by itself.
 
 Some terminals truncate pastes around 64 KB; clipreview warns above 65536
 bytes but does not refuse to copy.

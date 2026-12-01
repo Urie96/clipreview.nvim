@@ -9,7 +9,7 @@ local PREVIEW_NAME = "clipreview-export.md"
 --- writes it by hand, which makes the script `finish` early and leaves `provider#clipboard#Call`
 --- undefined, so 1 must never be treated as usable. `exists("g:loaded_clipboard_provider")` is
 --- useless (1 whenever the flag exists, including 0).
---- A write is still only reported as successful after a readback in `M.write`.
+--- A write is verified by a readback in `M.write`, except for write-only providers such as OSC 52.
 ---@return boolean
 function M.provider_ok()
   -- An explicit dict (user config, osc52, tests) is authoritative for *availability*; whether the
@@ -28,6 +28,19 @@ local function system_register(reg)
   return reg == "+" or reg == "*"
 end
 
+--- OSC 52 is fire-and-forget: the paste side may block or return stale data.
+---@return boolean
+local function write_only_provider()
+  local provider = vim.g.clipboard
+  if provider == "osc52" then
+    return true
+  end
+  if type(provider) == "table" then
+    return provider.name == "osc52" or provider.name == "OSC 52"
+  end
+  return false
+end
+
 --- Write and verify by reading the register back. Internal registers ("0"–"9", "a"–"z", "-")
 --- are written by nvim itself and work without any clipboard provider, which is the documented
 --- SSH workaround (`register = "0"`).
@@ -40,6 +53,9 @@ function M.write(text, reg)
   end
   if not pcall(vim.fn.setreg, reg, text) then
     return false, "setreg-failed"
+  end
+  if system_register(reg) and write_only_provider() then
+    return true, nil
   end
   local got_ok, got = pcall(vim.fn.getreg, reg, 1, 1)
   if not got_ok or type(got) ~= "table" or table.concat(got, "\n") ~= text then
