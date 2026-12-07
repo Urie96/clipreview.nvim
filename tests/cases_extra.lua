@@ -128,7 +128,8 @@ return function(S, case)
     local okbody, err = pcall(function()
       local id = add(cr, buf, { start_line = 1, end_line = 2, text = "first thought" })
       local d, mark = details(id)
-      eq(d.virt_lines_above, true, "callout is drawn above the block")
+      -- Neovim cannot draw virt_lines_above the first buffer line, so that callout flips below.
+      eq(d.virt_lines_above, false, "callout on line 1 is drawn below the anchor")
       eq(vim.trim(d.sign_text), "▌", "sign drawn with the callout")
       contains(callout(d), "╭─ ", "callout corner")
       contains(callout(d), "💬 first thought", "callout text")
@@ -142,6 +143,7 @@ return function(S, case)
 
       local multi = add(cr, buf, { start_line = 3, end_line = 3, text = "line one\nline two" })
       local md = details(multi)
+      eq(md.virt_lines_above, true, "callout is drawn above a block below line 1")
       eq(#md.virt_lines, 2, "one virtual line per comment line")
       contains(callout(md), "│     line two", "aligned continuation line")
       absent(callout(md), "╰─", "no bottom corner")
@@ -153,7 +155,7 @@ return function(S, case)
       }))
       eq(comments.anchor(restored, buf), true, "restored record re-anchors")
       local rd = details(restored)
-      eq(rd.virt_lines_above, true, "callout on the re-anchored mark")
+      eq(rd.virt_lines_above, false, "callout stays below on a re-anchored line-1 mark")
       contains(callout(rd), "restored note", "re-anchored callout text")
 
       cr.setup({ preview = { enabled = false } })
@@ -178,7 +180,48 @@ return function(S, case)
     end
   end)
 
-  case("14 selection block: path+range fence, exact lines, cols, clipboard write", function(cr)
+  case("14 extmark span: whole-line range covers exactly its lines, first-line callout visible", function(cr)
+    local dir = repo("review")
+    enter(dir)
+    write_file(dir .. "/span.lua", { "one", "two", "three", "four", "five", "six" })
+    local buf = open(dir .. "/span.lua")
+    local comments = require("clipreview.comments")
+    local ns = vim.api.nvim_get_namespaces()["clipreview"]
+    local details = function(id)
+      local rec = comments.get(id)
+      return (vim.api.nvim_buf_get_extmark_by_id(buf, ns, rec.extmark, { details = true }))[3] or {}
+    end
+    local end_row = function(id) return details(id).end_row end
+
+    local okbody, err = pcall(function()
+      -- Whole-line anchors end on the last covered row (0-indexed) with col 0; the old
+      -- encoding ended one row further, so the highlight/sign bled into the next line.
+      local range = add(cr, buf, { start_line = 2, end_line = 4, text = "range" })
+      eq(end_row(range), 3, "2-4 anchor ends on row 3")
+      eq(details(range).end_col, 0, "whole-line anchor ends at col 0")
+      local view = comments.view(range)
+      eq({ view.start_line, view.end_line }, { 2, 4 }, "2-4 resolves to lines 2-4")
+
+      local single = add(cr, buf, { start_line = 5, end_line = 5, text = "single" })
+      eq(end_row(single), 4, "5-5 anchor ends on row 4")
+      eq(comments.view(single).end_line, 5, "5-5 resolves to line 5")
+
+      local last = add(cr, buf, { start_line = 6, end_line = 6, text = "last" })
+      eq(comments.view(last).end_line, 6, "6-6 resolves to the last line")
+
+      -- A comment on line 1 keeps a visible callout by drawing it below the anchor.
+      local first = add(cr, buf, { start_line = 1, end_line = 1, text = "top" })
+      local d = details(first)
+      eq(d.virt_lines_above, false, "line-1 callout drawn below instead of above")
+      ok(type(d.virt_lines) == "table" and #d.virt_lines == 1, "line-1 callout has one virtual line")
+      contains(d.virt_lines[1][2][1] or "", "💬 top", "line-1 callout keeps its text")
+    end)
+    if not okbody then
+      error(err, 0)
+    end
+  end)
+
+  case("15 selection block: path+range fence, exact lines, cols, clipboard write", function(cr)
     local dir = repo("review")
     enter(dir)
     write_file(dir .. "/sel_block.lua", { "line one", "0123456789abcdef", "line three", "line four", "```" })
@@ -231,7 +274,7 @@ return function(S, case)
     end
   end)
 
-  case("15 comment() prompts in a markdown float and saves multi-line text", function(cr)
+  case("16 comment() prompts in a markdown float and saves multi-line text", function(cr)
     local dir = repo("review")
     enter(dir)
     write_file(dir .. "/float.lua", { "one", "two", "three" })

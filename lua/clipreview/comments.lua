@@ -81,7 +81,9 @@ local function place_extmark(bufnr, start_line, end_line, cols, text, id)
     opts.end_row, opts.end_col = e - 1, math.min(math.max(0, math.floor(cols[2])), #(vim.api.nvim_buf_get_lines(bufnr, e - 1, e, false)[1] or ""))
     opts.right_gravity, opts.end_right_gravity = true, false
   else
-    opts.end_row, opts.end_col = e, 0
+    -- Whole-line span: the end mark sits on the last covered row with column 0, so the
+    -- line highlight covers `s..e` and not one row past it (`e - 1`, not `e`).
+    opts.end_row, opts.end_col = e - 1, 0
     opts.right_gravity, opts.end_right_gravity = false, true
   end
   if id then
@@ -91,6 +93,11 @@ local function place_extmark(bufnr, start_line, end_line, cols, text, id)
     opts.id, row, col = id, res[1], res[2] or 0
     opts.end_row, opts.end_col = d.end_row, d.end_col
     opts.right_gravity, opts.end_right_gravity = d.right_gravity, d.end_right_gravity
+  end
+  -- Neovim never draws `virt_lines_above` on the first buffer line (nothing to scroll
+  -- above the top row), so that callout is drawn below the anchor instead.
+  if row == 0 and opts.virt_lines then
+    opts.virt_lines_above = false
   end
   local ok, mark = pcall(vim.api.nvim_buf_set_extmark, bufnr, ns, row, col, opts)
   if not ok or type(mark) ~= "number" then return nil end
@@ -184,7 +191,7 @@ function M.resolve(id)
   if rec.has_cols then
     return { bufnr = bufnr, start_line = row + 1, end_line = end_row + 1, cols = { col, end_col }, has_cols = true }
   end
-  return { bufnr = bufnr, start_line = row + 1, end_line = math.max(end_row + (end_col > 0 and 1 or 0), row + 1), cols = nil, has_cols = false }
+  return { bufnr = bufnr, start_line = row + 1, end_line = math.max(end_row + 1, row + 1), cols = nil, has_cols = false }
 end
 
 --- Unified record used by every consumer. Returns nil only when `id` is unknown.

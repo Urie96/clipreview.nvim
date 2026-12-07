@@ -13,7 +13,9 @@ your agent chat.
 Each comment also renders a callout above its block (`╭─ 💬 <text>`), attached to
 the same extmark as the sign, so it moves with the code and updates as you edit
 the comment. Multi-line comments continue with a `│` border. The callout is
-display-only: the payload never contains it.
+display-only: the payload never contains it. Neovim cannot draw virtual lines
+above the first buffer line, so a comment anchored on line 1 gets its callout
+right below it instead.
 
 ## Demo
 
@@ -122,7 +124,7 @@ require("clipreview").setup({
   },
   footer = "Please address each comment. Reply with what you changed per item.",
   signs = { text = "▌", hl = "DiagnosticInfo", line_hl = "Visual" },
-  preview = { enabled = true, hl = "Comment" },  -- callout above each comment
+  preview = { enabled = true, hl = "Comment" },  -- callout above each comment (below on line 1)
   persist = false,             -- true -> JSON under stdpath("state")/clipreview/
   list_ui = "snacks",           -- "snacks" | "ui.select" (snacks falls back if unavailable)
 })

@@ -24,7 +24,8 @@ its exact columns when the selection ends in the middle of a line.
 Each comment also draws a callout above its block--`╭─ 💬 text`--on the same
 extmark as the sign, so it follows the code and shows the current text.  Multi-
 line comments continue with a `│` border.  The callout is display only: the
-payload never contains it.
+payload never contains it.  Neovim cannot draw virtual lines above the first
+buffer line, so a comment anchored on line 1 gets its callout right below it.
 
 Comments are kept per scope: the git work tree of the buffer's file, or the
 current working directory outside git.  `:ClipReview clear` and
@@ -138,13 +139,13 @@ cancel.  Diagnostics are disabled inside the editor buffer.
     },
     footer = "Please address each comment. Reply with what you changed per item.",
     signs = { text = "▌", hl = "DiagnosticInfo", line_hl = "Visual" },
-    preview = { enabled = true, hl = "Comment" },  -- callout above the block
+    preview = { enabled = true, hl = "Comment" },  -- callout above the block (below on line 1)
     persist = false,             -- JSON in stdpath("state")/clipreview/
     list_ui = "snacks",           -- "snacks" | "ui.select"
   })
 <
 `signs.text` is drawn in the sign column; `signs.line_hl` tints the commented
-range.  `preview.enabled = false` hides the callout drawn above a comment and
+range.  `preview.enabled = false` hides the callout drawn next to a comment and
 `preview.hl` highlights its text; both are display only.  `persist = true`
 stores comments per scope root in
 `stdpath("state")/clipreview/<hash>.json`; restored comments re-anchor only

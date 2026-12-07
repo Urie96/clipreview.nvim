@@ -1,4 +1,5 @@
--- Display-only decorations: the callout rendered above a commented block.
+-- Display-only decorations: the callout rendered next to a commented block
+-- (above it, except on the first buffer line where Neovim has no room above).
 -- Leaf module: no other clipreview module is required here.
 local M = {}
 
@@ -9,7 +10,8 @@ local function hl_or(v, fallback)
   return fallback
 end
 
---- Virtual lines ("╭─ 💬 text") shown above a comment's anchor extmark.
+--- Virtual lines ("╭─ 💬 text") for a comment callout. comments.lua decides whether they
+--- are drawn above or below the anchor.
 --- Multi-line comments continue with a left border, without a bottom corner.
 ---@param text string
 ---@param config table  -- merged clipreview config

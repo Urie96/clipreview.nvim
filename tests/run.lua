@@ -11,7 +11,10 @@
 -- plugin requires sibling modules lazily, so pin an absolute entry and warm the
 -- module hub before anything changes cwd.
 local ROOT = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
-vim.opt.runtimepath:append(ROOT)
+-- Prepend, not append: a copy of the plugin installed elsewhere on the
+-- 'runtimepath' (pack/*/start, a nix profile, ...) would otherwise shadow this
+-- working tree and the suite would test that copy instead.
+vim.opt.runtimepath:prepend(ROOT)
 -- Warm the hub before any chdir: sibling modules are required lazily, and the
 -- documented rtp entry is relative.
 require("clipreview")
